@@ -13,6 +13,14 @@
 
 ## 快速开始
 
+**[下载 Windows x64 安装包（v3.0.0）](https://github.com/XZ335-CMD/chat-route/releases/download/v3.0.0/ChatRoute-3.0.0-windows-x64-setup.exe)** · [校验文件](https://github.com/XZ335-CMD/chat-route/releases/download/v3.0.0/SHA256SUMS.txt)
+
+安装包内置独立的 Python 3.11.9，适用于 Windows 10/11 x64（需 .NET Framework 4.8）。先在托盘退出旧版，再双击安装。安装完成后选择 Launch Chat Route，或在开始菜单搜索 Chat Route。程序默认不随系统启动。可从 Windows 已安装的应用中卸载。
+
+安装包未进行代码签名。请核对下载来源和 SHA-256。若本机已配置 OpenAI 密钥，停笔后就可能发出计费请求。需要离线运行时请先在托盘选择「仅使用本地规则」。卸载会保留已保存的密钥，可在卸载前通过托盘设置清除。
+
+## 从源码运行
+
 使用 Windows x64、.NET Framework 4.8 和按当前用户默认路径安装的 Python 3.11。无需安装第三方 Python 包。用 PowerShell 执行以下命令。
 
 ~~~powershell
@@ -46,6 +54,8 @@ Start-Process -FilePath .\preview\ChatRoute.exe
 - 组合建议先切换对话，再尝试调整模式。界面更新、焦点变化、多个并排面板或自定义快捷键可能导致部分操作失败。托盘可能给出提示。模型仅决定白名单分类，不提供键盘指令。
 
 ## 开发与检查
+
+如需生成安装包，请在干净的仓库根目录运行 `./installer/build.ps1 -Compiler '你的 ISCC.exe 完整路径'`。已用 Inno Setup 6.7.3 验证。构建脚本从 Python 官网获取嵌入版并校验 SHA-256，产物在 `dist/`。Python 许可证随运行时分发。
 
 主程序 preview/ChatRoute.cs，API 设置与面板读取 preview/Routing.cs，采纳动作 preview/Accept.cs，分类桥接 preview/bridge.py，模型与输入筛选 preview/gpt_route.py。依赖原本地规则及用户目录 Python 3.11。构建请在项目根目录执行 preview/build.ps1，产物为 preview/ChatRoute.next.exe。退出已运行的旧版并备份后再更换。
 
