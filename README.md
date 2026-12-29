@@ -11,9 +11,22 @@
 | 方案已定，持续验证到连续十轮通过为止。 | 当前对话 + 持续模式 |
 | 在调试软件时询问阳台种植 | 新对话 |
 
+## v3.1.0 的分流规则
+
+在推进同一项任务时，临时问概念可以开侧边对话。核对当前结果、质疑假设、决定下一步时，留在主线更有用。比如正在做一个按距离排序的咖啡店列表。
+
+| 你输入的草稿 | 建议 |
+| --- | --- |
+| 顺便问一下，直线距离和步行距离有什么区别？ | 侧边对话 |
+| 顺便问一下，为什么我们列表里最近的店排在最后？ | 留在当前对话，核对排序结果 |
+| 保留当前列表版，再做一版地图首页，用同一批店铺数据。 | 分支 |
+| 帮我写一篇和这个项目无关的旅行日记。 | 新对话 |
+
+侧边建议不再要求主任务发生变化。没有可用上文、已在侧边或明确要求留在这里时，程序会抑制侧边建议。「现在仿真跑到哪了？」这类纯进度查询会直接跳过。GPT 无法连接时，本地规则会更保守地判断支线。建议仍可能出错，可以直接忽略。
+
 ## 快速开始
 
-**[下载 Windows x64 安装包（v3.0.0）](https://github.com/XZ335-CMD/chat-route/releases/download/v3.0.0/ChatRoute-3.0.0-windows-x64-setup.exe)** · [校验文件](https://github.com/XZ335-CMD/chat-route/releases/download/v3.0.0/SHA256SUMS.txt)
+**[下载 Windows x64 安装包（v3.1.0）](https://github.com/XZ335-CMD/chat-route/releases/download/v3.1.0/ChatRoute-3.1.0-windows-x64-setup.exe)** · [校验文件](https://github.com/XZ335-CMD/chat-route/releases/download/v3.1.0/SHA256SUMS.txt)
 
 安装包内置独立的 Python 3.11.9，适用于 Windows 10/11 x64（需 .NET Framework 4.8）。先在托盘退出旧版，再双击安装。安装完成后选择 Launch Chat Route，或在开始菜单搜索 Chat Route。程序默认不随系统启动。可从 Windows 已安装的应用中卸载。
 

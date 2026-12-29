@@ -73,6 +73,28 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(route(draft, prior)["mode"], "keep")
         self.assertEqual(route(draft, prior, mode="persistent")["mode"], "normal")
 
+    def test_aside_is_not_a_change_of_task(self):
+        p = "顺便问一下，这两个术语有什么区别？"
+        self.fake(response(chat="side", chat_clear=False, reason=""))
+        self.assertEqual(route(p, prior)["chat"], "side")
+        self.assertEqual(route(p, [])["chat"], "current")
+        self.assertEqual(route(p, ["密码是abcdef"])["chat"], "current")
+        self.assertEqual(route(p, prior, side=True)["chat"], "current")
+        for chat in ("current", "fork", "new"):
+            self.fake(response(chat=chat, chat_clear=False))
+            self.assertEqual(route(p, prior)["chat"], "current")
+        self.fake(response(chat="current", chat_clear=True))
+        self.assertEqual(route("顺便问一下，这次仿真失败是为什么？", prior)["chat"], "current")
+
+    def test_declining_a_side_chat_preserves_mode(self):
+        for clear in (True, False):
+            self.fake(response(chat="side", chat_clear=clear, mode="plan", mode_clear=True))
+            for p in ("这次不用开侧边对话，解释一下噪声。", "就在这里讲清楚这个术语。",
+                      "不要切换到侧边对话。", "不用提醒，顺便问一下这个定义。"):
+                item = route(p, prior)
+                self.assertEqual((item["chat"], item["mode"]), ("current", "plan"))
+            self.assertEqual(route("不要在主线展开，开个侧边对话讲清楚。", prior)["chat"], "side")
+
     def test_combined(self):
         self.fake(response(chat="fork", mode="plan", mode_clear=True, reason="launch.exe"))
         item = route(draft, prior)

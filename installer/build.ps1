@@ -16,6 +16,6 @@ try {
     & .\preview\build.ps1
     & $Compiler /Qp .\installer\setup.iss
     if ($LASTEXITCODE) {throw 'Installer build failed'}
-    $exe = Get-Item 'dist\ChatRoute-3.0.0-windows-x64-setup.exe'
+    $exe = Get-Item 'dist\ChatRoute-3.1.0-windows-x64-setup.exe'
     "$((Get-FileHash $exe).Hash.ToLowerInvariant())  $($exe.Name)" | Set-Content dist\SHA256SUMS.txt -Encoding ascii
 } finally { Pop-Location }
