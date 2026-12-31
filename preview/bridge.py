@@ -11,6 +11,19 @@ api = runpy.run_path(str(root / "gpt_route.py"))
 local = runpy.run_path(str(root / "suggest.py"))
 router = local["router"]
 source = runpy.run_path(str(root / "history_source.py"))
+_learner = None
+
+
+def classify_local(p, history, mode, side):
+    global _learner
+    if _learner is None:
+        _learner = runpy.run_path(str(root / "local_ml.py"))
+    safe = [x[:500] for x in history[-4:] if isinstance(x, str) and x.strip()
+            and not api["_SENSITIVE"].search(x) and not x.startswith(("# AGENTS.md","<","/","【继续】"))]
+    result = _learner["classify"](p, safe, mode, side)
+    if result["chat"] == "side" and api["blocks_side"](p):
+        result["chat"] = "current"
+    return result
 
 # Only a complete status question may bypass routing. A schedule, an action,
 # or a second question must still go through the normal decision.
@@ -47,15 +60,26 @@ def decide(msg):
         return none
     if PROGRESS_ONLY.fullmatch("".join(p.split())):
         return none
+    # Unversioned clients used the original GPT protocol. The new desktop
+    # requests an engine explicitly; unknown values never select the network.
+    engine = msg.get("engine", "gpt")
+    if api["_SENSITIVE"].search(p):
+        return dict(none, status="sensitive")
     bg = None
     stats = {}
-    if (msg.get("title") and not side and os.getenv("OPENAI_API_KEY")
-            and not api["_SENSITIVE"].search(p)):
+    if engine == "gpt" and msg.get("title") and not side and os.getenv("OPENAI_API_KEY"):
         try:
             bg = source["resolve"](msg["title"],history,api["_SENSITIVE"])
         except Exception:
             bg = None
-    if bg:
+    if engine == "ml":
+        try:
+            r = classify_local(p,history,mode,side)
+        except Exception:
+            r = {"status":"ml_error"}
+    elif engine != "gpt":
+        r = {"status":"rules"}
+    elif bg:
         history = bg["recent"]
         stats["count"] = str(bg["count"])
         if bg["older"]:
@@ -72,7 +96,7 @@ def decide(msg):
     status = r["status"]
     if status in ("skip", "sensitive"):
         return dict(none, status=status)
-    if status != "ok":
+    if status not in ("ok","ml"):
         chat, stage = router["advice"](p, history or [""], mode)
         allow_aside = not side and local_aside(p, history)
         if chat and chat[0] == "side" and not allow_aside:
@@ -94,7 +118,21 @@ def decide(msg):
     return dict(text=title + "\n" + (r["reason"] or "本地规则"), status=status, **stats)
 
 
-if __name__ == "__main__":
+def local_line(line):
+    # No title resolution, API access or retained prompt cache in this process.
+    try:
+        msg = json.loads(line)
+        msg["engine"] = "ml"
+        return json.dumps(decide(msg))
+    except Exception:
+        return '{"text":"","status":"ml_error"}'
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--local-worker"]:
+    for line in sys.stdin.buffer:
+        print(local_line(line), flush=True)
+        del line
+elif __name__ == "__main__":
     try:
         sys.stdout.buffer.write(json.dumps(decide(json.loads(sys.stdin.buffer.read(65536)))).encode("ascii"))
     except Exception:

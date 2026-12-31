@@ -4,33 +4,32 @@
 
 这是一个非官方 Windows 托盘程序，主要面向中文界面和中文提示词。它依赖 Windows UI Automation、客户端快捷键和本地会话格式，客户端升级后可能需要适配。
 
-| 输入示例 | 可能出现的建议 |
-| --- | --- |
-| 顺便问一下，为什么寄生电容会影响放大器的增益？ | 侧边对话 |
-| 保留这一版，另做一套方案，先比较几种技术路线。 | 分支 + 计划模式 |
-| 方案已定，持续验证到连续十轮通过为止。 | 当前对话 + 持续模式 |
-| 在调试软件时询问阳台种植 | 新对话 |
-
-## v3.1.0 的分流规则
-
-在推进同一项任务时，临时问概念可以开侧边对话。核对当前结果、质疑假设、决定下一步时，留在主线更有用。比如正在做一个按距离排序的咖啡店列表。
-
-| 你输入的草稿 | 建议 |
-| --- | --- |
-| 顺便问一下，直线距离和步行距离有什么区别？ | 侧边对话 |
-| 顺便问一下，为什么我们列表里最近的店排在最后？ | 留在当前对话，核对排序结果 |
-| 保留当前列表版，再做一版地图首页，用同一批店铺数据。 | 分支 |
-| 帮我写一篇和这个项目无关的旅行日记。 | 新对话 |
-
-侧边建议不再要求主任务发生变化。没有可用上文、已在侧边或明确要求留在这里时，程序会抑制侧边建议。「现在仿真跑到哪了？」这类纯进度查询会直接跳过。GPT 无法连接时，本地规则会更保守地判断支线。建议仍可能出错，可以直接忽略。
-
 ## 快速开始
 
-**[下载 Windows x64 安装包（v3.1.0）](https://github.com/XZ335-CMD/chat-route/releases/download/v3.1.0/ChatRoute-3.1.0-windows-x64-setup.exe)** · [校验文件](https://github.com/XZ335-CMD/chat-route/releases/download/v3.1.0/SHA256SUMS.txt)
+[下载 Windows x64 安装包](https://github.com/XZ335-CMD/chat-route/releases/download/v3.2.0/ChatRoute-3.2.0-windows-x64-setup.exe) · [Mini 便携版](https://github.com/XZ335-CMD/chat-route/releases/download/v3.2.0/ChatRoute-3.2.0-Mini-windows-x64.zip) · [校验文件](https://github.com/XZ335-CMD/chat-route/releases/download/v3.2.0/SHA256SUMS.txt)
 
-安装包内置独立的 Python 3.11.9，适用于 Windows 10/11 x64（需 .NET Framework 4.8）。先在托盘退出旧版，再双击安装。安装完成后选择 Launch Chat Route，或在开始菜单搜索 Chat Route。程序默认不随系统启动。可从 Windows 已安装的应用中卸载。
+适用于 Windows 10 / 11 x64，需 .NET Framework 4.8。两种下载都未签名。请核对来源与 SHA-256，先从托盘退出旧版。
 
-安装包未进行代码签名。请核对下载来源和 SHA-256。若本机已配置 OpenAI 密钥，停笔后就可能发出计费请求。需要离线运行时请先在托盘选择「仅使用本地规则」。卸载会保留已保存的密钥，可在卸载前通过托盘设置清除。
+- **完整版** 内置 Python 3.11.9。双击安装后，在开始菜单搜索 Chat Route。每次启动默认使用「本地机器学习」，即使已保存 API Key 也保持离线。托盘菜单可选「轻量分类器（离线）」、本地规则或 GPT。卸载前可在托盘设置里清除本机保存的密钥。
+- **Mini 便携版** 只提供轻量离线分类。需要本机已有 Python 3.11，路径为 %LOCALAPPDATA%\Programs\Python\Python311\python.exe。解压到独立空目录后启动 ChatRoute.exe。完整版已含 Mini，无需同时启动两份。
+
+## v3.2.0 如何判断上下文
+
+假设正在核对一组实验的测量误差，下面是几种典型输入。建议随近期上文变化。
+
+| 草稿 | 预期行为 |
+| --- | --- |
+| 加上第二台仪器后的总误差呢？ | 继续核算，静默 |
+| 顺便问一下，什么是置信区间？ | 侧边对话 |
+| 保留刚才的图，另做一版，先比较几种插值方案。 | 分支 + 计划模式 |
+| 每隔十分钟检查这组读数，直到漂移回到阈值以内。 | 当前对话 + 持续模式 |
+| 帮我设计一份天文观测课程的教学大纲。 | 新对话 |
+
+如果前几轮一直在讨论自助法，问「自助法是什么意思？」可以继续当前对话。如果在整理实验数据时第一次插问这个概念，可能提示侧边对话。程序会参考最近几轮提到的对象、沿用的数据和具体操作，区分技术术语中的周期与持续执行请求。
+
+两种离线分类器仅使用当前面板的草稿、最近最多 4 条已加载的用户消息和可识别的模式、面板状态。每条上文最多保留 500 个 UTF-16 单元，过长时截取首尾。不会为离线推断查询本机会话库。完整模型使用两组线性分类权重，Mini 使用 28 个特征和 84 字节的分类系数，另含规则及上下文判断代码。完整安装包中模型进程不可用时会尝试本地规则。
+
+识别有局限。较早的讨论、助手回复、附件和未加载的面板内容可能决定问题是否相关。提醒可能误判或遗漏，尤其是没有明确说出任务目标变化时。可忽略提醒，也可从托盘暂停或退出。程序默认不开机自启。
 
 ## 从源码运行
 
@@ -40,22 +39,22 @@
 git clone https://github.com/XZ335-CMD/chat-route.git
 Set-Location chat-route
 .\preview\build.ps1
-Rename-Item -LiteralPath .\preview\ChatRoute.next.exe -NewName ChatRoute.exe
-Start-Process -FilePath .\preview\ChatRoute.exe
+Start-Process -FilePath .\preview\ChatRoute.next.exe
 ~~~
 
 保留整个目录。打开 Codex 对话，输入示例并停顿几秒。可通过托盘图标查看状态、暂停或退出。程序不会自动开机启动。无需安装提交钩子。
 
-> **隐私提醒**　启用 GPT 后，停笔就可能将未发送的草稿及选取的用户历史发送到 OpenAI API 并产生费用。程序会尝试读取已有的 OPENAI_API_KEY 环境变量或本机保存的密钥。如需离线使用，在输入内容前从托盘选择「仅使用本地规则」。本地规则不具备 GPT 的语义理解能力。
-## 启用 GPT
+## 选用 GPT
+
+**只有在托盘手动选择「GPT 语义路由（联网计费）」后，草稿才会用于联网路由。** 停笔后就可能发送未提交的文字，多次停顿可能多次计费。「测试并保存」会另外发送内置示例，不会自动切换路由。两种请求都可能产生费用。
 
 右击通知区域里的 Chat Route 图标，选择「设置 OpenAI API Key…」。在本机填写 [API Key](https://platform.openai.com/api-keys) 并点「测试并保存」。内置合成示例通过后，密钥用当前 Windows 账户的 DPAPI 保护后存放在 %LOCALAPPDATA%\ChatRoute\openai.dpapi。也支持 OPENAI_API_KEY 环境变量，已保存的本地配置优先。清除本地密钥不会删除系统环境变量。不要在对话里发密钥。调用 OpenAI API 会产生独立费用。
 
-使用 [gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna) 与 Responses API 的结构化输出，store=false。未发送的草稿稳定约 1.2 秒后就可能发往 API，即使最终没有按发送键。编辑中多次停顿可能多次计费。主面板用唯一的对话标题和末尾用户消息与本地索引匹配，只读当前分支和分叉前继承的用户文字。无法确认、检测到回滚或处于侧边对话时，仅用该面板已加载的用户文字。托盘显示「历史」或「面板」及条数。
+使用 Responses API 的结构化输出，store=false。主面板用唯一的对话标题和末尾用户消息与本地索引匹配，只读当前分支和分叉前继承的用户文字。无法确认、检测到回滚或处于侧边对话时，仅用该面板已加载的用户文字。托盘显示「历史」或「面板」及条数。
 
 路由请求包含草稿（最多 1200 字符）、模式标记、最近最多 4 条用户摘录（每条最多 240 字符）及可用的主线摘要。较早历史首次使用或发生变化时，另发一次摘要请求，最多选 24 条旧用户摘录，每条最多 160 字符。该请求不含草稿或最近四条。程序仅在内存中复用同一线程、同一段早期历史的摘要。不会把助手回复、附件、工具输出、标题或线程 ID 作为历史发给 API。截断和脱敏仅是尽力而为。
 
-处理不宜外发的内容前，先在托盘选「仅使用本地规则」或「暂停提醒」。也可以从草稿首字开始使用【本地】或【继续】前缀，本次不请求 API 也不弹窗，前缀仍会随输入发送。暂停期间输入过的内容可能成为后续上文，私密材料请保持隔离。无密钥、超时、权限、限流等情况回退到本地规则；托盘显示最近的状态，常规请求限时 4 秒，含摘要时合计限时 8 秒。连续失败后短暂退避。程序不记录请求正文。密钥可能被同一 Windows 账户运行的程序使用，请保护本机环境。
+处理不宜外发的内容前，先切回离线分类器、本地规则或暂停提醒。也可以从草稿首字开始使用【本地】或【继续】前缀，本次不请求 API 也不弹窗，前缀仍会随输入发送。暂停期间输入过的内容可能成为后续上文，私密材料请保持隔离。无密钥、超时、权限、限流等情况回退到本地规则。托盘显示最近的状态，常规请求限时 4 秒，含摘要时合计限时 8 秒。连续失败后短暂退避。程序不记录请求正文。密钥可能被同一 Windows 账户运行的程序使用，请保护本机环境。
 
 ## 按 Tab 采纳
 
@@ -68,10 +67,26 @@ Start-Process -FilePath .\preview\ChatRoute.exe
 
 ## 开发与检查
 
-如需生成安装包，请在干净的仓库根目录运行 `./installer/build.ps1 -Compiler '你的 ISCC.exe 完整路径'`。已用 Inno Setup 6.7.3 验证。构建脚本从 Python 官网获取嵌入版并校验 SHA-256，产物在 `dist/`。Python 许可证随运行时分发。
+已附运行权重和 Mini 程序。推断只需 Python 标准库。下面的测试使用合成示例和模拟的 API 响应，不会向 GPT 发送请求。
 
-主程序 preview/ChatRoute.cs，API 设置与面板读取 preview/Routing.cs，采纳动作 preview/Accept.cs，分类桥接 preview/bridge.py，模型与输入筛选 preview/gpt_route.py。依赖原本地规则及用户目录 Python 3.11。构建请在项目根目录执行 preview/build.ps1，产物为 preview/ChatRoute.next.exe。退出已运行的旧版并备份后再更换。
+~~~powershell
+Get-ChildItem preview -Filter 'test_*.py' | ForEach-Object {
+    python -I -B -S -X utf8 $_.FullName
+    if ($LASTEXITCODE) { throw $_.Name }
+}
+~~~
 
-离线验证用 python -I -B -S 分别运行 preview/test_preview.py、preview/test_bridge.py、preview/test_history.py、preview/test_gpt_route.py。模型测试使用模拟返回，不代表实测语义能力。运行 ChatRoute.exe --context-check 的退出码 10 至 14 分别表示当前焦点面板捕获用户气泡 0 至 4 条，8 表示输入框未聚焦，9 表示不在目标程序。
+需要重新生成权重时，在装有 NumPy 的 Python 3.11 环境中运行以下命令。训练样例由 ml_train 下的 seed.py、contrast.py 和 anchors.py 提供。只改了 preview/context_link.py 时，也要重新构建 Mini，它内嵌了共享的判断代码。
 
+~~~powershell
+python -B -X utf8 ml_train/train.py
+python -B -X utf8 ml_train/build_mini.py
+~~~
 
+生成发布包需要 Inno Setup 6。请在干净的源码目录运行下面的命令。脚本下载并校验嵌入式 Python，构建安装包、Mini ZIP 和校验清单，产物在 dist 目录。安装包包含 Python 许可证。
+
+~~~powershell
+.\installer\build.ps1 -Compiler 'ISCC.exe'
+~~~
+
+程序自检可使用 --test、--test-ml 和 --test-mini。--context-check 仅读取聚焦面板，退出码 10 至 14 对应捕获到 0 至 4 条用户消息，8 表示输入框未聚焦，9 表示不在目标程序。

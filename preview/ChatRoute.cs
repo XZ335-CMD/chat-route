@@ -63,11 +63,18 @@ partial class ChatRoute : Form {
         }
         return pane;
     }
-    static string Mode(Pane pane) {
-        if(Regex.IsMatch(Read(pane),@"^Plan\s+"))return "plan";
-        var controls = pane.parent.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button));
-        foreach(AutomationElement b in controls) {
-            var label=(b.Current.Name??"").Trim();
+    // Fetch names in one UIA request instead of crossing processes once per button/chunk.
+    static AutomationElementCollection NamedDescendants(AutomationElement root,ControlType type){
+        var cache=new CacheRequest();
+        cache.TreeScope=TreeScope.Element;
+        cache.Add(AutomationElement.NameProperty);
+        using(cache.Activate())
+            return root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,type));
+    }
+    static string Mode(Pane pane,string draft=null) {
+        if(Regex.IsMatch(draft??Read(pane),@"^Plan\s+"))return "plan";
+        foreach(AutomationElement b in NamedDescendants(pane.parent,ControlType.Button)) {
+            var label=(b.Cached.Name??"").Trim();
             if(Regex.IsMatch(label,@"^(?:GPT[-\w. ]+\s+)?(?:持续模式|持续|Persistent|∞)$",RegexOptions.IgnoreCase)) return "persistent";
             if(Regex.IsMatch(label,@"^(?:退出计划模式|关闭计划模式|Exit plan mode|Remove plan mode)$",RegexOptions.IgnoreCase)) return "plan";
         }
@@ -88,6 +95,7 @@ partial class ChatRoute : Form {
     static string Classify(string prompt,string mode,bool side) {
         var start=new ProcessStartInfo(Python,"-I -S -B \""+Path.Combine(Root,"suggest.py")+"\"");
         start.UseShellExecute=false; start.CreateNoWindow=true;
+        start.EnvironmentVariables.Remove("OPENAI_API_KEY");
         start.RedirectStandardInput=true; start.RedirectStandardOutput=true; start.RedirectStandardError=true;
         start.StandardOutputEncoding=Encoding.UTF8;
         using(var child=Process.Start(start)){
@@ -107,7 +115,8 @@ partial class ChatRoute : Form {
     readonly Timer timer=new Timer();
     readonly EventWaitHandle stop;
     string last="",lastPane="";
-    bool paused,busy;
+    volatile bool paused;
+    bool busy;
     DateTime shown;
     long stableSince;
     bool done, owned;
@@ -118,13 +127,19 @@ partial class ChatRoute : Form {
         var menu=new ContextMenuStrip();
         menu.Items.Add("对话分流 · 发送前提示").Enabled=false;
         InstallGuard();ApiMenu(menu);var pause=menu.Items.Add("暂停提醒");
-        pause.Click+=(s,e)=>{paused=!paused; pause.Text=paused?"恢复提醒":"暂停提醒"; ResetHint();};
+        pause.Click+=(s,e)=>{
+            paused=!paused; pause.Text=paused?"恢复提醒":"暂停提醒";
+            SelectEngine(routing.Engine);
+        };
         menu.Items.Add("退出").Click+=(s,e)=>Application.ExitThread();
         icon.Icon=SystemIcons.Information; icon.Text="Chat Route · 发送前提示"; icon.ContextMenuStrip=menu; icon.Visible=true;
-        timer.Interval=235; timer.Tick+=Tick; timer.Start();
+        timer.Tick+=Tick; timer.Start();
     }
     protected override void Dispose(bool disposing) {
-        if(disposing){Disarm();guard.Dispose();timer.Stop();timer.Dispose(); icon.Visible=false;icon.Dispose(); }
+        if(disposing){
+            routing.Cancel();Disarm();guard.Dispose();timer.Stop();timer.Dispose();
+            icon.Visible=false;icon.Dispose();StopLocalWorker();
+        }
         base.Dispose(disposing);
     }
     [StructLayout(LayoutKind.Sequential,Pack=1)]
@@ -246,6 +261,10 @@ partial class ChatRoute : Form {
     // Debounce the draft itself. Mouse activity does not invalidate the draft.
     void Tick(object sender,EventArgs e){
         if(stop.WaitOne(0)){Application.ExitThread();return;}
+        var session=routing;
+        bool local=session.IsLocalModel;
+        // A custom interval is only for a pending ML draft, never idle polling.
+        if(local && timer.Interval!=session.PollMs)timer.Interval=session.PollMs;
         var w=GetForegroundWindow();
         if(currentWindow!=w){
             ResetHint(); currentWindow=w; owned=false;
@@ -254,12 +273,16 @@ partial class ChatRoute : Form {
         if(Visible && (DateTime.UtcNow-shown).TotalSeconds>7)Hide();
         if(!owned || paused || busy || applying)return;
         string prior=last, priorPane=lastPane;
-        bool ready=!done && prior.Length>0 &&
-            (Stopwatch.GetTimestamp()-stableSince)*1000L/Stopwatch.Frequency>=900;
+        bool pending=!done && prior.Length>0;
+        long since=stableSince;
+        bool ready=pending && !local &&
+            (Stopwatch.GetTimestamp()-since)*1000L/Stopwatch.Frequency>=session.DebounceMs("");
         busy=true;
         ThreadPool.QueueUserWorkItem(delegate {
             string text="",answer="",key="";Rectangle box=Rectangle.Empty;
             bool evaluated=false;
+            long observed=0;
+            int delay=0;
             try {
                 if(GetForegroundWindow()==w){
                     var pane=Match(AutomationElement.FocusedElement,w);
@@ -268,8 +291,13 @@ partial class ChatRoute : Form {
                         if(draft.Length>=4 && draft.Length<=1200){
                             box=pane.box;key=pane.id;
                             text=String.Concat(draft.Length,":",draft.GetHashCode());
+                            if(local){
+                                observed=Stopwatch.GetTimestamp();
+                                delay=session.DebounceMs(draft);
+                                ready=pending && (observed-since)*1000L/Stopwatch.Frequency>=delay;
+                            }
                             if(ready && text==prior && key==priorPane){
-                                answer=Analyze(pane,draft,w);
+                                answer=Analyze(pane,draft,w,session);
                                 evaluated=true;
                                 if(GetForegroundWindow()!=w || Read(pane)!=draft){
                                     answer="";text="";key="";evaluated=false;
@@ -281,12 +309,19 @@ partial class ChatRoute : Form {
             }catch(Exception ex){Debug.WriteLine(ex.GetType().Name);}
             try { BeginInvoke((Action)delegate {
                 busy=false;
-                if(paused || applying || GetForegroundWindow()!=w || currentWindow!=w)return;
+                if(session!=routing || paused || applying || GetForegroundWindow()!=w || currentWindow!=w)return;
                 if(text!=last || key!=lastPane){
-                    ResetHint();last=text;lastPane=key;stableSince=Stopwatch.GetTimestamp();
+                    ResetHint();last=text;lastPane=key;
+                    stableSince=local?observed:Stopwatch.GetTimestamp();
                 }else if(evaluated){
                     done=true;
                     if(answer.Length>0)ShowHint(answer,box);
+                }
+                // A failed UIA read during classification can leave a draft
+                // pending. Retry that case at normal polling speed.
+                if(local && !done && last.Length>0 && (!ready || text!=prior || key!=priorPane)){
+                    long elapsed=(Stopwatch.GetTimestamp()-stableSince)*1000L/Stopwatch.Frequency;
+                    timer.Interval=session.NextLocalPoll(delay-(int)Math.Min(elapsed,delay));
                 }
             }); }catch(InvalidOperationException){}
         });
@@ -346,7 +381,10 @@ partial class ChatRoute : Form {
             }
             if(args.Length==1 && args[0]=="--overlay-test")return OverlayTest();
             if(args.Length==1 && args[0]=="--probe")return Probe();
+            if(args.Length==1 && args[0]=="--test-mini")return TestLocalRouting("mini");
+            if(args.Length==1 && args[0]=="--test-ml")return TestLocalRouting(DefaultEngine);
             if(args.Length==1 && args[0]=="--test"){
+                if(!HasFull)return TestLocalRouting("mini");
                 return EditorClass("ProseMirror") && EditorClass("ProseMirror ProseMirror-focused") &&
                        EditorClass("extra ProseMirror") && !EditorClass("ProseMirror-other") &&
                        Classify("顺便问一下，为什么寄生电容会影响放大器的增益？",null,false).Contains("侧边对话") &&
@@ -363,7 +401,7 @@ partial class ChatRoute : Form {
                     Application.EnableVisualStyles();
                     using(var form=new ChatRoute(ev)){
                         var h=form.Handle;
-                        if(args.Length==1 && args[0]=="--settings")form.BeginInvoke((Action)form.Settings);
+                        if(HasFull && args.Length==1 && args[0]=="--settings")form.BeginInvoke((Action)form.Settings);
                         Application.Run();
                     }
                 }

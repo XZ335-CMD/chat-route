@@ -1,11 +1,11 @@
-﻿Chat Route runs in the Windows notification area. It does not start at login.
+﻿Chat Route starts in offline mode each time, even if an API key is available. It runs in the Windows notification area and does not start at login.
 
-If a saved OpenAI API key or OPENAI_API_KEY is available, drafts and selected conversation excerpts may be sent to OpenAI before you press Send. API charges may apply. Select local-only mode from the tray before typing sensitive text.
+The default classifier and Mini process drafts and recent user messages locally. If you select GPT from the tray, pausing while typing can send unsent drafts and selected conversation excerpts to OpenAI. Testing a key sends a built-in example and leaves the current mode unchanged. API charges may apply.
 
 Uninstalling keeps any saved key. To delete it, use the tray settings before uninstalling.
 
-Chat Route 在 Windows 通知区域运行，默认不开机启动。
+Chat Route 每次启动都默认离线，即使已配置 API 密钥。程序在 Windows 通知区域运行，默认不开机启动。
 
-如果已有保存的密钥或 OPENAI_API_KEY，停笔时可能将尚未发送的草稿及部分历史发送到 OpenAI API 并产生费用。输入敏感内容前，请先在托盘选择“仅使用本地规则”。
+默认分类器和 Mini 都在本机处理草稿和近期用户消息。若在托盘选择 GPT 语义路由，停笔时可能将尚未发送的草稿及部分历史发给 OpenAI。“测试并保存”会发送内置示例，保留当前路由选择。两种请求都可能产生费用。
 
 卸载会保留已保存的密钥。如需删除，请先在托盘设置中清除。

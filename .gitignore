@@ -13,3 +13,9 @@ __pycache__/
 .codex/
 .vs/
 /dist/
+/ml_eval/
+/ml_train/candidate.json
+/preview/mini_route.pyz
+/preview/router_model.json
+*.pending
+*.tmp
