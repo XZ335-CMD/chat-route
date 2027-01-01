@@ -6,14 +6,14 @@
 
 ## 快速开始
 
-[下载 Windows x64 安装包](https://github.com/XZ335-CMD/chat-route/releases/download/v3.2.0/ChatRoute-3.2.0-windows-x64-setup.exe) · [Mini 便携版](https://github.com/XZ335-CMD/chat-route/releases/download/v3.2.0/ChatRoute-3.2.0-Mini-windows-x64.zip) · [校验文件](https://github.com/XZ335-CMD/chat-route/releases/download/v3.2.0/SHA256SUMS.txt)
+[下载 Windows x64 安装包](https://github.com/XZ335-CMD/chat-route/releases/download/v3.3.0/ChatRoute-3.3.0-windows-x64-setup.exe) · [Mini 便携版](https://github.com/XZ335-CMD/chat-route/releases/download/v3.3.0/ChatRoute-3.3.0-Mini-windows-x64.zip) · [校验文件](https://github.com/XZ335-CMD/chat-route/releases/download/v3.3.0/SHA256SUMS.txt)
 
 适用于 Windows 10 / 11 x64，需 .NET Framework 4.8。两种下载都未签名。请核对来源与 SHA-256，先从托盘退出旧版。
 
 - **完整版** 内置 Python 3.11.9。双击安装后，在开始菜单搜索 Chat Route。每次启动默认使用「本地机器学习」，即使已保存 API Key 也保持离线。托盘菜单可选「轻量分类器（离线）」、本地规则或 GPT。卸载前可在托盘设置里清除本机保存的密钥。
 - **Mini 便携版** 只提供轻量离线分类。需要本机已有 Python 3.11，路径为 %LOCALAPPDATA%\Programs\Python\Python311\python.exe。解压到独立空目录后启动 ChatRoute.exe。完整版已含 Mini，无需同时启动两份。
 
-## v3.2.0 如何判断上下文
+## v3.3.0 如何判断上下文
 
 假设正在核对一组实验的测量误差，下面是几种典型输入。建议随近期上文变化。
 
@@ -27,9 +27,11 @@
 
 如果前几轮一直在讨论自助法，问「自助法是什么意思？」可以继续当前对话。如果在整理实验数据时第一次插问这个概念，可能提示侧边对话。程序会参考最近几轮提到的对象、沿用的数据和具体操作，区分技术术语中的周期与持续执行请求。
 
-两种离线分类器仅使用当前面板的草稿、最近最多 4 条已加载的用户消息和可识别的模式、面板状态。每条上文最多保留 500 个 UTF-16 单元，过长时截取首尾。不会为离线推断查询本机会话库。完整模型使用两组线性分类权重，Mini 使用 28 个特征和 84 字节的分类系数，另含规则及上下文判断代码。完整安装包中模型进程不可用时会尝试本地规则。
+两种离线分类器都使用当前草稿、面板最近最多 4 条已加载的用户消息和可识别的模式、面板状态。每条用户上文最多保留 500 个 UTF-16 单元。默认的本地机器学习分类器只使用面板信息。
 
-识别有局限。较早的讨论、助手回复、附件和未加载的面板内容可能决定问题是否相关。提醒可能误判或遗漏，尤其是没有明确说出任务目标变化时。可忽略提醒，也可从托盘暂停或退出。程序默认不开机自启。
+Mini 在主对话中还会按需只读本地会话索引和记录，核对标题和近期用户消息，匹配成功后参考上一轮已完成的助手回复。匹配不明确或处于侧边对话时，只使用面板上下文。例如，同一句「那就按你说的做」，如果助手刚建议保留原稿、另写一版并分别维护，Mini 可以提示分支。如果助手建议继续修改原稿，通常会保持静默。整个过程无需 API。完整安装包中模型进程不可用时会尝试本地规则。
+
+识别有局限。较早的讨论、附件和未加载的面板内容可能决定问题是否相关。提醒可能误判或遗漏，尤其是没有明确说出任务目标变化时。可忽略提醒，也可从托盘暂停或退出。程序默认不开机自启。
 
 ## 从源码运行
 

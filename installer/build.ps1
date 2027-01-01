@@ -4,8 +4,8 @@ Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     $zip = Join-Path $PWD 'dist\python.zip'
     $runtime = Join-Path $PWD 'dist\embedded'
-    $setup = 'dist\ChatRoute-3.2.0-windows-x64-setup.exe'
-    $mini = 'dist\ChatRoute-3.2.0-Mini-windows-x64.zip'
+    $setup = 'dist\ChatRoute-3.3.0-windows-x64-setup.exe'
+    $mini = 'dist\ChatRoute-3.3.0-Mini-windows-x64.zip'
     New-Item -ItemType Directory -Force -Path dist | Out-Null
     if (Test-Path -LiteralPath $runtime) {throw 'Use an empty build directory. dist\embedded already exists.'}
     foreach ($name in 'context_link.py','local_ml.py','router_weights.py','mini_worker.pyz') {

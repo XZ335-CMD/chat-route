@@ -62,7 +62,17 @@ def fitted(ridge=3.,threshold=5,profile='full'):
     src=src[src.index('import re'):]
     src='\n'.join(l for l in src.splitlines() if not l.startswith('#'))+'\n'
     link=(ROOT/'preview/context_link.py').read_text(encoding='utf8')
-    return (src+'\n'+link+'\n').encode('utf8')
+    # Publish readable sources; leave comments and docstrings out of the
+    # self-contained worker. Use Python's parser to preserve string literals.
+    import ast
+    tree = ast.parse(src+'\n'+link)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.Module)) and ast.get_docstring(node):
+            node.body.pop(0)
+    packed = ast.unparse(tree)
+    if ast.dump(ast.parse(packed)) != ast.dump(tree):
+        raise ValueError("Mini source changed while packing")
+    return (packed+'\n').encode('utf8')
 def pack(files):
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,'w') as z:
@@ -84,7 +94,7 @@ def adapter():
     parts=[]
     for path,names in [
         ('preview/gpt_route.py',('_SENSITIVE','blocks_side')),
-        ('preview/bridge.py',('PROGRESS_ONLY',)),
+        ('preview/bridge.py',('PROGRESS_ONLY','local_history')),
         ('plugins/chat-route/route.py',('LOOP','TITLES','MODE_NAMES'))]:
         src=(ROOT/path).read_text(encoding='utf-8-sig')
         for name in names:

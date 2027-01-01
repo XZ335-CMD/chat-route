@@ -19,9 +19,14 @@ partial class ChatRoute : Form {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     const string Single = @"Local\ChatRoutePreview.2026.v2";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
-    static readonly string Runtime = Path.Combine(Root,"runtime","python.exe");
-    static readonly string Python = File.Exists(Runtime) ? Runtime :
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\Python\Python311\python.exe");
+    static string Interpreter(){
+        string relative=@"Programs\Python\Python311\python.exe";
+        string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),relative);
+        if(File.Exists(path))return path;
+        var home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return String.IsNullOrEmpty(home)?path:Path.Combine(home,@"AppData\Local",relative);
+    }
+    static readonly string Python = Interpreter();
     static readonly string Brand = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"WindowsApps\OpenAI.Codex_");
     static bool Owned(IntPtr window) {
         if(window==IntPtr.Zero) return false;

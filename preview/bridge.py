@@ -14,12 +14,23 @@ source = runpy.run_path(str(root / "history_source.py"))
 _learner = None
 
 
+def local_history(history, sensitive):
+    # Do not join instructions across a private turn, a command or an opt-out.
+    visible = []
+    for text in history[-4:]:
+        if (not isinstance(text, str) or not text.strip() or sensitive.search(text)
+                or text.lstrip().startswith(("# AGENTS.md", "<", "/", "【继续】"))):
+            visible.clear()
+        else:
+            visible.append(text[:500])
+    return visible
+
+
 def classify_local(p, history, mode, side):
     global _learner
     if _learner is None:
         _learner = runpy.run_path(str(root / "local_ml.py"))
-    safe = [x[:500] for x in history[-4:] if isinstance(x, str) and x.strip()
-            and not api["_SENSITIVE"].search(x) and not x.startswith(("# AGENTS.md","<","/","【继续】"))]
+    safe = local_history(history, api["_SENSITIVE"])
     result = _learner["classify"](p, safe, mode, side)
     if result["chat"] == "side" and api["blocks_side"](p):
         result["chat"] = "current"

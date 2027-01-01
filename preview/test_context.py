@@ -29,6 +29,18 @@ SAME_DRAFT = (
     ("临时问个基础问题，消光比是怎么定义的？",
      "我在复习偏振光基础，想弄懂消光比的定义。",
      "正在整理矿物样品的采集坐标。", SIDE),
+    ("插一句，编辑器里的自动换行在哪里关？",
+     "已经确定是自动换行导致的错位。",
+     "正在核对博物馆藏品的购入年份。", SIDE),
+    ("顺带问一句，拱顶里的拱心石起什么作用？",
+     "这堂课只讲古代桥梁，下一节是拱心石。",
+     "正在整理演出节目的出场顺序。", SIDE),
+    ("选室内还是室外更合适？",
+     "请把纪要里的原话摘出来。",
+     "还没选定场地，噪声和采光都要考虑。", PLAN),
+    ("终端里怎么查当前目录？",
+     "教我在命令行里管理文件。",
+     "正在给一组油画写展签。", SIDE),
     ("帮我设计一份天文观测课程的教学大纲。",
      "这门天文观测课程的大纲要包含夜间实习和结课考核。",
      "正在排查数据采集软件的登录错误。", NEW),
@@ -112,6 +124,74 @@ class ContextTests(unittest.TestCase):
             cases.append(("intent", dict(history=["我们在修改展览宣传页的行距和图片尺寸。"]
                           if "数据" not in draft and "误差" not in draft and "定时器" not in draft
                           else ["记录定时器控制的仪器采集数据，分析误差。"], draft=draft), expected))
+        # Guard each decision separately, including the case where only
+        # one dimension has been explicitly suppressed.
+        analysis = "分析不同采样率下的语音失真。"
+        for context, draft, mode, expected in [
+            (analysis, "软件里怎么设置快捷键？", None, SIDE),
+            (analysis, "表格里有好几万条订单，怎么快速找出同时买了两种商品的人？", None, NEW),
+            ("正在检查快捷键设置。", "软件里怎么设置快捷键？", None, ""),
+            (analysis, "窗口长度应该取多少？", None, ""),
+            (analysis, "帮我清理一下系统盘的缓存目录。", None, NEW),
+            ("在逐步清理系统盘。", "帮我清理一下系统盘的缓存目录。", None, ""),
+            (analysis, "不要再提醒我，请清理系统盘的缓存目录。", None, ""),
+            (analysis, "不创建新对话，帮我清理系统盘。", None, ""),
+            (analysis, "原版保留，不要另做一个版本。", None, ""),
+            (analysis, "我不用普通模式。", "persistent", ""),
+            (analysis, "请在侧边对话解释一下相位误差，不要切换模式。", None, SIDE),
+            (analysis, "不开分支，每隔十分钟重新检查，直到全部通过。", None, LOOP),
+            (analysis, "先不切换执行模式，保留原来的流程，另做一版对比。", None, FORK),
+            (analysis, "对比一下这两次的设置，先别改。", None, ""),
+            (analysis, "这个问题如果单独开分支有什么好处？", None, ""),
+            (analysis, "要不要改成每隔两分钟就检查，直到数据都处理完？", None, ""),
+            (analysis, "模型表现没改善，先退一步，重审哪条路线合适。", "persistent", PLAN),
+        ]:
+            msg = dict(history=[context], draft=draft, mode=mode, side=False)
+            cases.append(("scope", msg, expected))
+        cases.append(("inside side chat", dict(history=[analysis], draft="软件里怎么设置快捷键？", side=True), ""))
+        # Same approval following different histories, served by one process.
+        keep = "先保留原稿，原稿还要用。"
+        other = "我想另写一版给新读者。"
+        yes = "那就按这个做。"
+        context = [keep, other, "用词要简单一些。"]
+        for history, draft, expected in [
+            (context, yes, FORK),
+            (["请在原稿上编辑。", "用词要简单一些。"], yes, ""),
+            ([keep], "再写一版给新读者。", FORK),
+            ([keep, "改一下排版。"], yes, ""),
+            ([keep, "帮我做个备份。"], yes, ""),
+            ([keep, other, "先比较几种方案，方向还没定。"], yes, FORK + "  +  计划模式"),
+            (context, "每隔十分钟重新检查，直到全部通过。", LOOP),
+            (context, "那就按这个做，每隔十分钟检查，直到全部完成。", FORK + "  +  持续模式"),
+            (context, "不要分支，就按这个做。", ""),
+            (context, "那就按这个做，不要切换模式。", FORK),
+            (context, "现在进展如何？", ""),
+            (context, "继续优化这个版本。", ""),
+            (context, "先别执行，我还有问题。", ""),
+            (context + [yes], yes, ""),
+            (context + ["分支已经开好了。"], yes, ""),
+            (context + ["原地改，不再保留两版。"], yes, ""),
+            (context + ["新版本已经写好了。"], yes, ""),
+            (context + ["换个话题，先处理文档格式。"], yes, ""),
+            (context + ["先帮我整理一份行程。"], yes, ""),
+            (["正在讨论观测方法。", "刚才的统计思路可以再展开。"],
+             "把这个统计思路单开一个对话，继续写方法部分。", FORK),
+            (["我们在修改观测工具的手册。", "旧手册还得照常给老用户用。",
+              "我想从它再发展一套面向新手的教程，今后分开维护。"],
+             "先把第一节写出来。", FORK),
+            (["我们在修改观测工具的手册。", "以前的手册已经停用了。",
+              "现在就在新手版里改个错字。"], "先把第一节写出来。", ""),
+            (["用同一组数据检查变体一的误差。", "变体一还得继续测。"],
+             "把变体一的误差再算一下。", ""),
+            ([keep, "【本地】私密消息", other], yes, ""),
+            ([keep, "/fork", other], yes, ""),
+            (["下面是例句“保留原版，另做一份”。"], yes, ""),
+            (context + ["字号保持一致。", "标题放左边。"], yes, ""),
+            (context, yes, FORK),
+        ]:
+            cases.append(("pending", dict(history=history, draft=draft), expected))
+        cases.append(("active side", dict(history=context, draft=yes, side=True), ""))
+        cases.append(("mode already set", dict(history=[keep,other,"路线未定。"], draft=yes,mode="plan"), FORK))
         data = "".join(json.dumps(msg, ensure_ascii=False) + "\n" for _, msg, _ in cases)
         env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
         proc = subprocess.run(

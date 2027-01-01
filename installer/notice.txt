@@ -1,11 +1,11 @@
 ﻿Chat Route starts in offline mode each time, even if an API key is available. It runs in the Windows notification area and does not start at login.
 
-The default classifier and Mini process drafts and recent user messages locally. If you select GPT from the tray, pausing while typing can send unsent drafts and selected conversation excerpts to OpenAI. Testing a key sends a built-in example and leaves the current mode unchanged. API charges may apply.
+The default classifier and Mini process drafts and recent user messages locally. Mini may also read the local session index and logs to match the previous completed assistant reply in the main chat. If you select GPT from the tray, pausing while typing can send unsent drafts and selected conversation excerpts to OpenAI. Testing a key sends a built-in example and leaves the current mode unchanged. API charges may apply.
 
 Uninstalling keeps any saved key. To delete it, use the tray settings before uninstalling.
 
 Chat Route 每次启动都默认离线，即使已配置 API 密钥。程序在 Windows 通知区域运行，默认不开机启动。
 
-默认分类器和 Mini 都在本机处理草稿和近期用户消息。若在托盘选择 GPT 语义路由，停笔时可能将尚未发送的草稿及部分历史发给 OpenAI。“测试并保存”会发送内置示例，保留当前路由选择。两种请求都可能产生费用。
+默认分类器和 Mini 都在本机处理草稿和近期用户消息。Mini 在主对话中还会按需只读本地会话索引和记录，核对标题和近期用户消息，匹配成功后参考上一轮已完成的助手回复。匹配不明确或处于侧边对话时，只使用面板上下文。若在托盘选择 GPT 语义路由，停笔时可能将尚未发送的草稿及部分历史发给 OpenAI。“测试并保存”会发送内置示例，保留当前路由选择。两种请求都可能产生费用。
 
 卸载会保留已保存的密钥。如需删除，请先在托盘设置中清除。

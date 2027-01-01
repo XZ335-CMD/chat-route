@@ -134,7 +134,7 @@ partial class ChatRoute {
         cancel.ThrowIfCancellationRequested();
         if(engine!="gpt" && engine!="rules" && engine!="ml" && engine!="mini")throw new ArgumentException("Invalid engine");
         bool online=engine=="gpt";
-        if(!online){title="";memo=null;}
+        if(!online){if(engine!="mini" || side)title="";memo=null;}
         var js=new JavaScriptSerializer();
         var fingerprint=memo==null?"":memo.fingerprint;
         var mainline=memo==null?"":memo.mainline;
@@ -287,8 +287,8 @@ partial class ChatRoute {
         string engine=cooldown?"rules":session.Engine;
         var key=engine=="gpt"?ApiKey():"";
         string title="";
-        if(key.Length>0 && context.Length>0 && !pane.side){
-            try{title=ThreadTitle(pane,window);}catch(ElementNotAvailableException){}
+        if((key.Length>0 || engine=="mini") && context.Length>0 && !pane.side){
+            try{title=ThreadTitle(pane,window);}catch(Exception){title="";}
         }
         if(GetForegroundWindow()!=window || Read(pane)!=draft || paused || cancel.IsCancellationRequested)return "";
         session.Cache.label="面板 "+context.Length+" 条";

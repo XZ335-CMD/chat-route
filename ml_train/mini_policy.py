@@ -121,5 +121,84 @@ def classify(p,history,mode=None,side=False):
     elif loop and not no:m='persistent'
     if m==mode or q('不切换模式|不[要用]切换|不用换模式|不换模式|不[要用].{0,3}模式'):m='keep'
     c,m=refine(p,history,c,m,mode,side,allowed)
+    if allowed and not side and RW:
+        c=_relation(p,history,c,m)
     why={'side':'临时补充背景','fork':'保留原方案，另试一条路线','new':'新目标可单独讨论','plan':'先比较几条路线','persistent':'要持续执行和检查','normal':'回到单次执行'}
     return dict(chat=c,mode=m,reason=why.get(c,why.get(m,'')),status='ml')
+
+
+# Two quantized linear heads. The first scores a pending parallel task.
+# The second scores an ordinary question about the current task.
+RW = bytes.fromhex('4c8e98888c83837b8873718d8e8b848a857f7b91897b7e757f788281827a7e7d68827b826b79887d837e8f7b7e7d84817b80807d7b7e898e96918989808b9481686a817b')
+_ROLE = (
+ '另外 另起 另开 单开 另做 再开 再做 另写 单独 独立 分出去 拎出来 派生 分叉 另一 岔出',
+ '保留 照旧 还要 还得 还在 接着 留着 照常 继续 本来 仍然 还会',
+ '并行 分别 各自 同时 分头 都要 分开 两套 两条 两边 这边 那边 各有',
+ '沿用 基于 从 复用 同一 拿它 借用 用这 这份 你说 刚才 上面 基础 起点 底稿',
+ '新 另 改成 换成 再试 试试 如果 替代 还想 想试',
+ '路线 方向 方案 版本 实验 模型 思路 方法 做法 组 设计 结构',
+ '对照 对比 比较 验证 更好 区别 影响 分析',
+ '我想 我还 想要 打算 可不可以 试一 能不能 要不 准备 希望',
+ '完成 已经 做完 现成 上次 之前 刚做 正在 一直在 都有',
+ '取消 不用 放弃 不再 改回 只要 只看 只做 直接 备份 现有的 原地 先不 还是',
+ '以后 今后 维护 后面 回来 后续 回头 长期 接下来 迭代',
+ '讨论 单聊 聊 话题 专门 研究 发展 探索')
+_ROLE = tuple(tuple(s.split()) for s in _ROLE)
+_role_cache = None
+
+def _relation_features(p,history):
+    global _role_cache
+    h,words,matches,near=_overlap(p,history)
+    key=_previous_panel[0]
+    if _role_cache is None or _role_cache[0]!=key:
+        masks=[]
+        for raw in h:
+            t=_QUOTED.sub(' ',raw)
+            masks.append(sum(1<<i for i,group in enumerate(_ROLE) if any(w in t for w in group)))
+        _role_cache=key,tuple(masks)
+    masks=_role_cache[1]
+    present=[any(m>>i&1 for m in masks) for i in range(len(_ROLE))]
+    split,stay,dual,source,alt,target,compare,want,done,stop,future,topic=present
+    refs=bool(_DEPENDENT.search(p) or re.search('刚|这|那|你说|同样|按|上次|之前|还是|继续|所以|目前|这里|前面',p))
+    shared=set().union(*matches)
+    return [True,*present,split and source,stay and alt,dual and source,
+            split and future,alt and compare and target,want and target and compare,
+            any(m&17 and m&8 for m in masks),any(m&7 for m in masks[:-1]),
+            bool(masks[-1]&768),refs,bool(shared),len(near)>=2,
+            any(w.isascii() for w in shared),bool(matches[0]),
+            len(shared)*4>=max(1,len(words)),len(p)<14,
+            bool(re.search('为什么|怎么会|是不是|会不会|有没有|不对|好像|为啥|对吗|难道|影响',p)),
+            bool(re.search('什么是|是什么意思|举个|怎么用|如何使用|定义|概念|科普|原理',p)),
+            bool(re.search('顺便|插一句|题外|好奇|临时|单独|新话题|另一个',p)),
+            bool(re.search('能不能|是否|怎么|多少|怎样|哪|为什么|如何|吗|呢|[?？]',p)),
+            bool(re.search('跑|试|做|实现|开始|先|动手|执行|验证|设计|换|搭|给我|写|改',p))]
+
+def _relation(p,h,c,m):
+    if len(h)<2 or len(p)>100 or re.search('先不说|插个问题|另一个话题|新话题|新对话|切换话题|别提醒|不要提醒|侧边|不用切换|留在这里|不要另|不要分支|先别开',p):
+        return c
+    commit=re.search(r'决定了|定了|就按|就走|就照|那就|就用|第[一二三123]个|按你说|选[前后]者|从这|就从|先按|先做|先给我|动手',p)
+    if re.search(r'^(?:请|另外|顺便|先|你|帮我|给我){1,4}(?:起草|写一|做一|查一下|解释|搜索|整理一|看一下|清理|设计一|解决)',h[-1]):
+        return c
+    question=c in ('new','side') and not commit
+    if question:
+        if (not re.search(_ASK+'|吗|呢',p) or re.search(_ASIDE+'|新对话|无关|单独|侧边|独立|另一个|帮我写|设计一|推荐|如何安装|怎么用',p)):
+            return c
+    elif (c!='current' and not commit or _RESET.search(p) or re.search(r'[?？]|进度|继续优化|结果呢|汇报|总结|备份|只看|先别|不动手|为什么|不要[做跑]|不分|不切|是否|不用|别再|算了|先不|怎么|原地|不提醒|不要开|别开|只改|副本|取消|原方案|先等|示例|翻译|检查一下|侧边|不另|切回|回到|什么|好了吗|已[经在]',p)
+          or not (commit or _START.search(p) or _ACT.search(p) or re.search('那就|按你|照你|可以了|第.个|往下|就用|先把',p))):
+        return c
+    x=_relation_features(p,h)
+    offset=len(x) if question else 0
+    score=sum(RW[offset+i]-128 for i,v in enumerate(x) if v)
+    if question:
+        return 'current' if (score>=32 or score>=24 and re.search('这[篇段张组个种批]',p)) and any(x[22:28]) else c
+    if any(re.search('只维护一个|只留一|还是只|只用原|不再分|只有一套|仍用原|只是备份|只是另存|直接在原|就地改|已[经在].{0,6}分[支开]',t) for t in h):
+        return c
+    if not (x[1] or x[3] or x[5] and x[7] and x[6]):
+        return c
+    for raw in reversed(h[-4:]):
+        t=_QUOTED.sub(' ',raw.lower())
+        if _SETTLED.search(t) or _RESET.search(t) or re.search('算了|不用再|不另|已在|直接覆盖|这条分支|不分支|取消|别开|不用分|继续在|就改原|只做一|只改原|不想另|不要另',t):
+            return c
+        if _START.search(t) and not re.search('[?？]|先别|还没|如果|再做|讨论|另',t):
+            return c
+    return 'fork' if score>=(10 if commit else 24) else c
